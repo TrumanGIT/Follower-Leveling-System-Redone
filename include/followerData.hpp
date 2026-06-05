@@ -1,0 +1,223 @@
+#pragma once
+
+#include "logger.hpp"
+#include <filesystem>
+#include "nlohmann/json.hpp"
+#include "config.hpp"
+#include "Utility.hpp"
+#include "serialization.hpp"
+#include "SKSEMenuFramework.h"
+
+
+namespace fs = std::filesystem;
+
+namespace Follower{
+
+struct FollowerData {
+
+    static std::vector<FollowerData> followersData; 
+
+    int level = 1;
+
+    int skillPoints = 5;
+
+    std::string editorID = ""; 
+
+    ImGuiMCP::ImVec4 color = { 0.5f, 0.7f, 1.f, 1.f }; 
+
+    std::string configPath{};
+
+    FollowerData() = default;
+
+    FollowerData(std::string a_editorID, std::string a_configPath)
+        : editorID(std::move(a_editorID)),
+        configPath(std::move(a_configPath))
+    {
+    }
+
+    static FollowerData from_json(const nlohmann::json& j)
+    {
+        FollowerData data;
+
+        data.level = j.value("level", 0);
+        data.skillPoints = j.value("skillPoints", 0);
+        data.editorID = j.value("editorID", "");
+        data.configPath = j.value("configPath", "");
+
+        if (j.contains("color")) {
+            const auto& c = j["color"];
+
+            data.color.x = c.value("r", 0.5f);
+            data.color.y = c.value("g", 0.7f);
+            data.color.z = c.value("b", 1.0f);
+            data.color.w = 1.0f;
+        }
+
+        return data;
+    }
+
+    static nlohmann::json to_json(const FollowerData& data)
+    {
+        return {
+            {"level", data.level},
+            {"skillPoints", data.skillPoints},
+            {"editorID", data.editorID},
+            {"configPath", data.configPath},
+            {"color", {
+                {"r", data.color.x},
+                {"g", data.color.y},
+                {"b", data.color.z}
+            }}
+        };
+    }
+    void print() {
+        logger::info("follower Lvl: {} skill points: {}", level, skillPoints);
+    }
+
+    static FollowerData* GetFollowerDataByEDID(const std::string& edid)
+    {
+        for (auto& f : FollowerData::followersData)
+        {
+            if (f.editorID == edid)
+                return &f;
+        }
+
+        return nullptr;
+    }
+
+    static void ApplyProgression(RE::Actor* actor, RE::ActorValue av)
+    {
+        if (!actor) {
+            logger::error("couldent cast actor to av owener cant level up contact mod author");
+            return;
+        } 
+
+        RE::ActorValueOwner* avOwner = actor->AsActorValueOwner();
+        if (!avOwner) {
+            logger::error("couldent cast actor to av owener cant level up contact mod author");
+            return; 
+        }
+
+        auto tree = settings::progressionTree::GetTree(av);
+        if (!tree) return;
+
+        float value = avOwner->GetActorValue(av);
+
+        auto addPerk = [&](RE::BGSPerk* perk)
+            {
+                if (perk)
+                    Serialization::AddPerkToActor(actor, perk);
+            };
+
+        auto addSpell = [&](RE::SpellItem* spell)
+            {
+                if (spell)
+                    actor->AddSpell(spell);
+            };
+
+        if (value >= 20)  addPerk(tree->perk20);
+        if (value >= 40)  addPerk(tree->perk40);
+        if (value >= 60)  addPerk(tree->perk60);
+        if (value >= 80)  addPerk(tree->perk80);
+        if (value >= 100) addPerk(tree->perk100);
+
+        if (value >= 20)  addSpell(tree->spell20);
+        if (value >= 40)  addSpell(tree->spell40);
+        if (value >= 60)  addSpell(tree->spell60);
+        if (value >= 80)  addSpell(tree->spell80);
+        if (value >= 100) addSpell(tree->spell100);
+    }
+
+    static void ApplyAllProgressions(RE::Actor* actor)
+    {
+        if (!actor)
+            return;
+
+        ApplyProgression(actor, RE::ActorValue::kOneHanded);
+        ApplyProgression(actor, RE::ActorValue::kTwoHanded);
+        ApplyProgression(actor, RE::ActorValue::kBlock);
+        ApplyProgression(actor, RE::ActorValue::kHeavyArmor);
+        ApplyProgression(actor, RE::ActorValue::kArchery);
+        ApplyProgression(actor, RE::ActorValue::kLightArmor);
+        ApplyProgression(actor, RE::ActorValue::kSneak);
+        ApplyProgression(actor, RE::ActorValue::kDestruction);
+        ApplyProgression(actor, RE::ActorValue::kRestoration);
+        ApplyProgression(actor, RE::ActorValue::kConjuration);
+        ApplyProgression(actor, RE::ActorValue::kIllusion);
+        ApplyProgression(actor, RE::ActorValue::kAlteration);
+    }
+
+    static RE::BSFixedString ActorValueToString(RE::ActorValue av) {
+        switch (av) {
+        case RE::ActorValue::kOneHanded:   return "OneHanded";
+        case RE::ActorValue::kTwoHanded:   return "TwoHanded";
+        case RE::ActorValue::kBlock:       return "Block";
+        case RE::ActorValue::kHeavyArmor:  return "HeavyArmor";
+        case RE::ActorValue::kArchery:     return "Marksman";
+        case RE::ActorValue::kLightArmor:  return "LightArmor";
+        case RE::ActorValue::kSneak:       return "Sneak";
+        case RE::ActorValue::kDestruction: return "Destruction";
+        case RE::ActorValue::kRestoration: return "Restoration";
+        case RE::ActorValue::kConjuration: return "Conjuration";
+        case RE::ActorValue::kIllusion:    return "Illusion";
+        case RE::ActorValue::kAlteration:  return "Alteration";
+        default: return "";
+        }
+    }
+
+};
+
+inline std::string ToUTF8(const fs::path& p) {
+    auto u8 = p.u8string();
+    return std::string(reinterpret_cast<const char*>(u8.c_str()));
+}
+
+inline std::string GetConfigDir(uint32_t charID) {
+    const auto root = std::filesystem::path(REL::Module::get().filename()).parent_path();
+    return (root / "Data" / "SKSE" / "Plugins" / "Follower Leveling System Redone" / std::to_string(charID)).string();
+}
+
+inline std::vector<std::string> GetConfigPaths(uint32_t charID) {
+    const fs::path dir = GetConfigDir(charID);
+
+    std::vector<std::string> paths;
+
+    std::error_code ec;
+    if (!fs::exists(dir, ec) || !fs::is_directory(dir, ec)) {
+        logger::critical("Config directory {} does not exist.", ToUTF8(dir));
+        return paths;
+    }
+
+    auto it = fs::recursive_directory_iterator(dir, fs::directory_options::skip_permission_denied, ec);
+    fs::recursive_directory_iterator end;
+
+    if (ec) {
+        logger::critical("Cannot iterate over {}: {}", ToUTF8(dir), ec.message());
+    }
+
+    while (it != end) {
+        const auto& p = it->path();
+
+        if (fs::is_regular_file(p, ec) && p.extension() == ".json") {
+            logger::info("Found config file: {}", ToUTF8(p));
+            paths.push_back(ToUTF8(p));
+        }
+
+        ec.clear();
+
+        it.increment(ec);
+
+        if (ec) {
+            logger::critical("Skipping path under {}: {}", ToUTF8(dir), ec.message());
+            ec.clear();
+        }
+    }
+
+    return paths;
+}
+
+bool saveConfiguration(const FollowerData& followerData, const std::string& configPath);
+
+void parseTemplates(uint32_t charID);
+
+}

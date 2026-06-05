@@ -1,0 +1,445 @@
+#include "Menu.h"
+#include <unordered_map>
+#include "followerData.hpp"
+
+namespace logger = SKSE::log;
+
+namespace UI {
+
+    static int tempSkillPoints = 0;
+
+    void Register() {
+        if (!SKSEMenuFramework::IsInstalled()) return;
+
+        SKSEMenuFramework::SetSection("Follower Leveling System Redone");
+
+        SKSEMenuFramework::AddSectionItem("Settings", UI::renderMenu);
+    }
+
+    inline std::vector<FollowerUIEntry> g_followers;
+
+    void __stdcall renderMenu() {
+
+        static bool initialized = false;
+        static bool skillPointsSelected = false;
+        static bool followersInitialized = false;
+        static RE::Actor* lastActor = nullptr;
+        static std::unordered_map<std::string, std::string> perks;
+        static std::unordered_map<std::string, std::string> spells;
+
+        if (!followersInitialized) {
+            g_followers = GetAllFollowerActors();
+            followersInitialized = true;
+        }
+
+        if (ImGuiMCP::Button("Refresh"))
+            g_followers = GetAllFollowerActors();
+
+        ImGuiMCP::SameLine();
+
+        static int selectedFollower = -1;
+
+        if (ImGuiMCP::BeginCombo("Followers", "Select Follower")) {
+            for (int i = 0; i < (int)g_followers.size(); i++) {
+                const auto& entry = g_followers[i];
+                auto actorCheck = entry.actor.get().get();
+                if (!actorCheck) continue;
+
+                bool isSelected = (selectedFollower == i);
+                if (ImGuiMCP::Selectable(entry.edid.c_str(), isSelected))
+                    selectedFollower = i;
+                if (isSelected)
+                    ImGuiMCP::SetItemDefaultFocus();
+            }
+            ImGuiMCP::EndCombo();
+        };
+
+        if (selectedFollower < 0 || selectedFollower >= (int)g_followers.size())
+            return;
+
+        auto& entry = g_followers[selectedFollower];
+        RE::Actor* actor = entry.actor.get().get();
+
+        RE::ActorValueOwner* avOwner = actor->AsActorValueOwner(); 
+
+        if (!actor || !actor->Is3DLoaded())
+            return;
+
+        if (lastActor != actor) {
+            lastActor = actor;
+            initialized = false;
+            skillPointsSelected = false;
+            perks.clear();
+            spells.clear();
+        }
+
+        Follower::FollowerData* fData = Follower::FollowerData::GetFollowerDataByEDID(entry.edid);
+        if (!fData)
+            return;
+
+        if (!initialized) {
+            getPerksForNPC(actor, perks);
+            getSpellsForNPC(actor, spells);
+            tempSkillPoints = fData->skillPoints;
+            if (tempSkillPoints > 5)
+                tempSkillPoints = 5;
+            initialized = true;
+        }
+
+        ImGuiMCP::SameLine();
+
+        ImGuiMCP::ImGuiColorEditFlags flags =
+            ImGuiMCP::ImGuiColorEditFlags_NoAlpha |
+            ImGuiMCP::ImGuiColorEditFlags_NoTooltip;
+
+        if (ImGuiMCP::ColorButton(
+            "##FollowerColorBtn",
+            fData->color,
+            flags,
+            ImGuiMCP::ImVec2(40.0f, 40.0f)))
+        {
+            ImGuiMCP::OpenPopup("ColorPicker");
+        }
+
+        if (ImGuiMCP::BeginPopup("ColorPicker"))
+        {
+            ImGuiMCP::ColorPicker4(
+                "##Picker",
+                (float*)&fData->color,
+                ImGuiMCP::ImGuiColorEditFlags_NoAlpha);
+
+            ImGuiMCP::EndPopup();
+        }
+
+        ImGuiMCP::PushStyleColor(ImGuiMCP::ImGuiCol_Text, fData->color);
+        FontAwesome::PushSolid();
+       // auto iconUtf8 = FontAwesome::UnicodeToUtf8(0xf043);
+        ImGuiMCP::Text("%s (Level %d)", entry.edid.c_str(), fData->level);
+        ImGuiMCP::PopStyleColor();
+
+        if (tempSkillPoints == 0 && skillPointsSelected) {
+            ImGuiMCP::SameLine();
+            if (ImGuiMCP::Button("Level Up")) {
+                fData->skillPoints -= 5;
+                fData->level++;
+                Follower::saveConfiguration(*fData, fData->configPath);
+                skillPointsSelected = false;
+                initialized = false;
+                Follower::FollowerData::ApplyAllProgressions(actor);
+            }
+            if (ImGuiMCP::IsItemHovered())
+                ImGuiMCP::SetTooltip("Spend Skill Points");
+        }
+
+        ImGuiMCP::Separator();
+        FontAwesome::PushSolid();
+
+        displayVital(actor, RE::ActorValue::kHealth, healthIcon, { 1.0f, 0.0f, 0.0f, 1.0f });
+        ImGuiMCP::SameLine();
+        displayVital(actor, RE::ActorValue::kMagicka, magickaIcon, { 0.0f, 0.5f, 1.0f, 1.0f });
+        ImGuiMCP::SameLine();
+        displayVital(actor, RE::ActorValue::kStamina, staminaIcon, { 0.4f, 1.0f, 0.4f, 1.0f });
+
+        ImGuiMCP::Separator();
+        ImGuiMCP::Spacing();
+
+        ImGuiMCP::TextColored(fData->color, "Skills");
+        ImGuiMCP::SameLine();
+        float right = ImGuiMCP::GetWindowContentRegionMax().x;
+        ImGuiMCP::SetCursorPosX(right - 545.0f);
+        ImGuiMCP::TextColored(fData->color, "   SkillPoints: %d", tempSkillPoints);
+
+        auto SkillRow = [&](const char* name, RE::ActorValue av)
+            {
+                const auto avAsInt = static_cast<int>(av);
+
+                ImGuiMCP::PushID(avAsInt);
+
+                ImGuiMCP::Text("%s", name);
+
+                ImGuiMCP::SameLine(170.0f);
+
+                ImGuiMCP::Text("%.0f", avOwner->GetActorValue(av));
+
+                ImGuiMCP::SameLine();
+
+                bool canIncrement = tempSkillPoints > 0;
+                ImGuiMCP::BeginDisabled(!canIncrement);
+
+                ImGuiMCP::PushStyleColor(
+                    ImGuiMCP::ImGuiCol_Button,
+                    canIncrement ? fData->color :
+                    ImGuiMCP::ImVec4{ 0, 0, 0, 0 });
+
+                ImGuiMCP::PushStyleColor(
+                    ImGuiMCP::ImGuiCol_ButtonHovered,
+                    Brighten(fData->color, 1.25f));
+
+                ImGuiMCP::PushStyleColor(
+                    ImGuiMCP::ImGuiCol_ButtonActive,
+                    Darken(fData->color, 0.8f));
+
+                if (ImGuiMCP::SmallButton("+") && canIncrement) {
+                    RE::BSFixedString avName = Follower::FollowerData::ActorValueToString(av);
+
+                    float newValue = avOwner->GetActorValue(av) + 1.0f;
+
+                    utility::PapyrusSetActorValue(actor, avName, newValue);
+
+                    tempSkillPoints--;
+                    skillPointsSelected = true;
+                }
+
+                ImGuiMCP::PopStyleColor(3);
+                ImGuiMCP::EndDisabled();
+
+                ImGuiMCP::SameLine();
+
+                bool canDecrement =
+                    skillPointsSelected &&
+                    avOwner->GetActorValue(av) > 0 &&
+                    tempSkillPoints < fData->skillPoints;
+
+                ImGuiMCP::BeginDisabled(!canDecrement);
+
+                ImGuiMCP::PushStyleColor(
+                    ImGuiMCP::ImGuiCol_Button,
+                    canDecrement ? fData->color :
+                    ImGuiMCP::ImVec4{ 0, 0, 0, 0 });
+
+                ImGuiMCP::PushStyleColor(
+                    ImGuiMCP::ImGuiCol_ButtonHovered,
+                    ImGuiMCP::ImVec4{ 0.95f, 0.3f, 0.3f, 1.f });
+
+                ImGuiMCP::PushStyleColor(
+                    ImGuiMCP::ImGuiCol_ButtonActive,
+                    ImGuiMCP::ImVec4{ 0.75f, 0.15f, 0.15f, 1.f });
+
+                if (ImGuiMCP::SmallButton("-") && canDecrement) {
+                    RE::BSFixedString avName = Follower::FollowerData::ActorValueToString(av);
+
+                    float newValue = avOwner->GetActorValue(av) - 1.0f;
+
+                    utility::PapyrusSetActorValue(actor, avName, newValue);
+
+                    tempSkillPoints++;
+
+                    if (tempSkillPoints >= 5)
+                        skillPointsSelected = false;
+                }
+
+                ImGuiMCP::PopStyleColor(3);
+                ImGuiMCP::EndDisabled();
+
+                ImGuiMCP::PopID();
+         };
+
+
+        ImGuiMCP::Columns(2, nullptr, false);
+
+        SkillRow("One-Handed", RE::ActorValue::kOneHanded);
+        SkillRow("Two-Handed", RE::ActorValue::kTwoHanded);
+        SkillRow("Block", RE::ActorValue::kBlock);
+        SkillRow("Heavy Armor", RE::ActorValue::kHeavyArmor);
+        SkillRow("Archery", RE::ActorValue::kArchery);
+        SkillRow("Light Armor", RE::ActorValue::kLightArmor);
+
+        ImGuiMCP::NextColumn();
+
+        SkillRow("Sneak", RE::ActorValue::kSneak);
+        SkillRow("Destruction", RE::ActorValue::kDestruction);
+        SkillRow("Restoration", RE::ActorValue::kRestoration);
+        SkillRow("Conjuration", RE::ActorValue::kConjuration);
+        SkillRow("Illusion", RE::ActorValue::kIllusion);
+        SkillRow("Alteration", RE::ActorValue::kAlteration);
+
+        ImGuiMCP::Columns(1);
+
+      //  ImGuiMCP::EndColumns();
+        ImGuiMCP::Separator();
+        ImGuiMCP::Spacing();
+
+        ImGuiMCP::TextColored(fData->color, "Perks");
+        ImGuiMCP::SameLine();
+        float rightSpells = ImGuiMCP::GetWindowContentRegionMax().x;
+        ImGuiMCP::SetCursorPosX(rightSpells - 535.0f);
+        ImGuiMCP::TextColored(fData->color, "Spells");
+
+        float childWidth = 500.0f;
+        float childHeight = 160.0f;
+        const int perksPerColumn = 4;
+        const int numColumns = 4;
+
+        ImGuiMCP::BeginChild("PerkList", ImGuiMCP::ImVec2(childWidth, childHeight), true, ImGuiMCP::ImGuiWindowFlags_ChildWindow);
+        ImGuiMCP::Columns(numColumns, nullptr, false);
+        for (int i = 0; i < numColumns; i++)
+            ImGuiMCP::SetColumnWidth(i, 170.0f);
+        int count = 0;
+        for (const auto& [perk, descrip] : perks) {
+            ImGuiMCP::TextWrapped("%s", perk.c_str());
+            if (ImGuiMCP::IsItemHovered())
+                ImGuiMCP::SetTooltip("%s", descrip.c_str());
+            count++;
+            if (count % perksPerColumn == 0)
+                ImGuiMCP::NextColumn();
+        }
+        ImGuiMCP::Unindent(10);
+        ImGuiMCP::EndChild();
+
+        ImGuiMCP::SameLine();
+        ImGuiMCP::BeginChild("SpellList", ImGuiMCP::ImVec2(childWidth, childHeight), true, ImGuiMCP::ImGuiWindowFlags_ChildWindow);
+        ImGuiMCP::Indent(10);
+        ImGuiMCP::Columns(numColumns, nullptr, false);
+        for (int i = 0; i < numColumns; i++)
+            ImGuiMCP::SetColumnWidth(i, 150.0f);
+        int spellCount = 0;
+        for (const auto& [spell, desc] : spells) {
+            ImGuiMCP::TextWrapped("%s", spell.c_str());
+            spellCount++;
+            if (spellCount % perksPerColumn == 0)
+                ImGuiMCP::NextColumn();
+        }
+        ImGuiMCP::Unindent(10);
+        ImGuiMCP::EndChild();
+    }
+
+
+    void displayVital(RE::Actor* actor, RE::ActorValue actorValue, const std::string& icon, ImGuiMCP::ImVec4 color) {
+
+        if (!actor) return;
+        ImGuiMCP::PushStyleColor(ImGuiMCP::ImGuiCol_Text, color);
+        ImGuiMCP::Text("%s", icon.c_str());
+        ImGuiMCP::PopStyleColor();
+        ImGuiMCP::SameLine();
+        ImGuiMCP::PushStyleColor(ImGuiMCP::ImGuiCol_Text, ImGuiMCP::ImVec4{ 1.0f, 1.0f, 1.0f, 1.0f });
+        ImGuiMCP::Text("%.0f", actor->GetActorValueMax(actorValue));
+        ImGuiMCP::PopStyleColor();
+    }
+
+    void getPerksForNPC(RE::Actor* actor, std::unordered_map<std::string, std::string>& perks) {
+
+        if (!actor) return;
+
+        auto actorBase = actor->GetActorBase();
+        if (!actorBase) return;
+
+        int numPerks = actorBase->perkCount;
+
+        for (int i = 0; i < numPerks; i++) {
+            RE::BGSPerk* perk = actorBase->perks[i].perk;
+
+            if (!perk) continue;
+
+            std::string name(perk->fullName.c_str());
+
+            RE::BSString desc;
+            perk->GetDescription(desc, perk);
+
+            if (desc.c_str() && desc.c_str()[0] != '\0')
+            {
+                perks[name] = std::string(desc.c_str());
+                logger::info("perk {} and its descrip {} ", name, desc);
+            }
+        }
+    }
+
+    void getSpellsForNPC(RE::Actor* actor, std::unordered_map<std::string, std::string>& spells) {
+
+        if (!actor) return;
+
+        auto actorBase = actor->GetActorBase();
+
+        if (!actorBase) return;
+
+        int numberOfAddedSpells = actor->GetActorRuntimeData().addedSpells.size();
+
+        // added spells
+        for (int i = 0; i < numberOfAddedSpells; i++) {
+            RE::SpellItem* spell = actor->GetActorRuntimeData().addedSpells[i];
+
+            if (!spell) continue;
+
+            std::string spellName = spell->fullName.c_str();
+
+            RE::BSString desc;
+            spell->GetDescription(desc, spell);
+
+            spells[spellName] = std::string(desc.c_str());
+            logger::info("spell {} and its descrip {} ", spellName, desc);
+        }
+
+        if (actorBase->actorEffects)
+        {
+            //base spells
+            int numberOfBaseSpells = actorBase->actorEffects->numSpells;
+
+            for (int i = 0; i < numberOfBaseSpells; i++) {
+
+                RE::SpellItem* spell = actorBase->actorEffects->spells[i];
+
+                if (spell)
+                {
+                    std::string spellName = spell->fullName.c_str();
+
+                    RE::BSString desc;
+
+                    spell->GetDescription(desc, spell);
+
+                    spells[spellName] = std::string(desc.c_str());
+                    logger::info("spell {} and its descrip {} ", spellName, desc);
+
+                }
+            }
+        }
+    }
+}
+
+
+
+// from my other mmod kept incase I want to make a ini file
+
+/*void saveSettingsToIni() {
+      logger::info("Saving ReLight.ini...");
+
+      const std::string path = "Data\\SKSE\\Plugins\\ReLight.ini";
+      std::ofstream outFile(path, std::ios::trunc);
+
+      if (!outFile.is_open()) {
+          logger::error("Failed to open {} for writing!", path);
+          return;
+      }
+
+      outFile << "; ReLight INI\n";
+      outFile << "; Logging Level (0: critical, 1: warnings/errors, 2: info)\n";
+      outFile << "loggingLevel=" << loggingLevel << "\n\n";
+
+      outFile << "; disable light references for carryable torches(default = true)\n";
+      outFile << "disableTorchLights=" << (disableTorchLights ? "true" : "false") << "\n\n";
+
+      outFile << "; remove fake glow orbs (default = true)\n";
+      outFile << "removeFakeGlowOrbs=" << (removeFakeGlowOrbs ? "true" : "false") << "\n\n";
+
+      outFile << "; add esps by name to undisable their lights (usually not needed)\n";
+      outFile << "whitelist=";
+      for (size_t i = 0; i < whitelist.size(); i++) {
+          outFile << whitelist[i];
+          if (i + 1 < whitelist.size()) outFile << ",";
+      }
+      outFile << "\n\n";
+
+      outFile << "; exclude specific nodes\n";
+      for (auto& node : exclusionList)
+          outFile << node << "\n";
+
+      outFile << "\n; exclude partial nodes\n";
+      for (auto& node : exclusionListPartialMatch)
+          outFile << node << "\n";
+
+      outFile << "\n; priority list (higher = first match. Usefull for candlechandelier ect to get correct lighting)\n";
+      for (auto& node : priorityList)
+          outFile << node << "\n";
+
+      outFile.close();
+      logger::info("ReLight.ini saved successfully!");
+
+  }*/
