@@ -1,10 +1,13 @@
 #include "Menu.h"
 #include <unordered_map>
 #include "followerData.hpp"
+#include "utility.hpp"
 
 namespace logger = SKSE::log;
 
 namespace UI {
+
+   
 
     static int tempSkillPoints = 0;
 
@@ -77,6 +80,8 @@ namespace UI {
         if (!fData)
             return;
 
+
+
         if (!initialized) {
             getPerksForNPC(actor, perks);
             getSpellsForNPC(actor, spells);
@@ -84,6 +89,11 @@ namespace UI {
             if (tempSkillPoints > 5)
                 tempSkillPoints = 5;
             initialized = true;
+        }
+
+        auto player = RE::PlayerCharacter::GetSingleton();
+        if (player && fData->level < player->GetLevel()) {
+            fData->level = player->GetLevel();
         }
 
         ImGuiMCP::SameLine();
@@ -114,6 +124,8 @@ namespace UI {
         ImGuiMCP::PushStyleColor(ImGuiMCP::ImGuiCol_Text, fData->color);
         FontAwesome::PushSolid();
        // auto iconUtf8 = FontAwesome::UnicodeToUtf8(0xf043);
+
+     
         ImGuiMCP::Text("%s (Level %d)", entry.edid.c_str(), fData->level);
         ImGuiMCP::PopStyleColor();
 
@@ -121,8 +133,10 @@ namespace UI {
             ImGuiMCP::SameLine();
             if (ImGuiMCP::Button("Level Up")) {
                 fData->skillPoints -= 5;
-                fData->level++;
+                fData->level++; 
                 Follower::saveConfiguration(*fData, fData->configPath);
+                Follower::FollowerData::increaseActorHealthStaminaMGK(actor, 5); 
+
                 skillPointsSelected = false;
                 initialized = false;
                 Follower::FollowerData::ApplyAllProgressions(actor);
@@ -204,7 +218,7 @@ namespace UI {
 
                 ImGuiMCP::PushStyleColor(
                     ImGuiMCP::ImGuiCol_Button,
-                    canDecrement ? fData->color :
+                    canDecrement ? ImGuiMCP::ImVec4{ 0.85f, 0.2f, 0.2f, 1.0f } :
                     ImGuiMCP::ImVec4{ 0, 0, 0, 0 });
 
                 ImGuiMCP::PushStyleColor(
@@ -255,7 +269,6 @@ namespace UI {
 
         ImGuiMCP::Columns(1);
 
-      //  ImGuiMCP::EndColumns();
         ImGuiMCP::Separator();
         ImGuiMCP::Spacing();
 
@@ -267,40 +280,56 @@ namespace UI {
 
         float childWidth = 500.0f;
         float childHeight = 160.0f;
-        const int perksPerColumn = 4;
-        const int numColumns = 4;
 
-        ImGuiMCP::BeginChild("PerkList", ImGuiMCP::ImVec2(childWidth, childHeight), true, ImGuiMCP::ImGuiWindowFlags_ChildWindow);
-        ImGuiMCP::Columns(numColumns, nullptr, false);
-        for (int i = 0; i < numColumns; i++)
-            ImGuiMCP::SetColumnWidth(i, 170.0f);
-        int count = 0;
-        for (const auto& [perk, descrip] : perks) {
-            ImGuiMCP::TextWrapped("%s", perk.c_str());
+        ImGuiMCP::PushStyleVar(ImGuiMCP::ImGuiStyleVar_ItemSpacing, ImGuiMCP::ImVec2(10.f, 2.f));
+
+        const int cols = 3;
+        int i = 0;
+
+        ImGuiMCP::BeginChild("PerkList", ImGuiMCP::ImVec2(childWidth, childHeight), true);
+
+        for (const auto& [perk, descrip] : perks)
+        {
+            ImGuiMCP::BeginGroup();
+
+            ImGuiMCP::Text("%s", perk.c_str());
+
             if (ImGuiMCP::IsItemHovered())
                 ImGuiMCP::SetTooltip("%s", descrip.c_str());
-            count++;
-            if (count % perksPerColumn == 0)
-                ImGuiMCP::NextColumn();
+
+            ImGuiMCP::EndGroup();
+
+            if (++i % cols != 0)
+                ImGuiMCP::SameLine();
+            else
+                ImGuiMCP::NewLine();
         }
-        ImGuiMCP::Unindent(10);
+
         ImGuiMCP::EndChild();
 
         ImGuiMCP::SameLine();
-        ImGuiMCP::BeginChild("SpellList", ImGuiMCP::ImVec2(childWidth, childHeight), true, ImGuiMCP::ImGuiWindowFlags_ChildWindow);
-        ImGuiMCP::Indent(10);
-        ImGuiMCP::Columns(numColumns, nullptr, false);
-        for (int i = 0; i < numColumns; i++)
-            ImGuiMCP::SetColumnWidth(i, 150.0f);
-        int spellCount = 0;
-        for (const auto& [spell, desc] : spells) {
-            ImGuiMCP::TextWrapped("%s", spell.c_str());
-            spellCount++;
-            if (spellCount % perksPerColumn == 0)
-                ImGuiMCP::NextColumn();
+
+        ImGuiMCP::BeginChild("SpellList", ImGuiMCP::ImVec2(childWidth, childHeight), true);
+
+        int j = 0;
+
+        for (const auto& [spell, desc] : spells)
+        {
+            ImGuiMCP::BeginGroup();
+
+            ImGuiMCP::Text("%s", spell.c_str());
+
+            ImGuiMCP::EndGroup();
+
+            if (++j % cols != 0)
+                ImGuiMCP::SameLine();
+            else
+                ImGuiMCP::NewLine();
         }
-        ImGuiMCP::Unindent(10);
+
         ImGuiMCP::EndChild();
+
+        ImGuiMCP::PopStyleVar();
     }
 
 
@@ -323,6 +352,7 @@ namespace UI {
         auto actorBase = actor->GetActorBase();
         if (!actorBase) return;
 
+   
         int numPerks = actorBase->perkCount;
 
         for (int i = 0; i < numPerks; i++) {
@@ -330,6 +360,15 @@ namespace UI {
 
             if (!perk) continue;
 
+           auto perkOrigin = perk->GetDescriptionOwnerFile(); 
+
+           std::string modName = perkOrigin ? perkOrigin->fileName : "";
+
+           bool isVanillaPerk = utility::isVanilla(modName); 
+
+           if (!isVanillaPerk)
+               continue;
+    
             std::string name(perk->fullName.c_str());
 
             RE::BSString desc;
@@ -359,6 +398,15 @@ namespace UI {
 
             if (!spell) continue;
 
+            auto spellOrigin = spell->GetDescriptionOwnerFile();
+
+            std::string modName = spellOrigin ? spellOrigin->fileName : "";
+
+            bool isVanillaSpell = utility::isVanilla(modName);
+
+            if (!isVanillaSpell)
+                continue;
+
             std::string spellName = spell->fullName.c_str();
 
             RE::BSString desc;
@@ -379,6 +427,15 @@ namespace UI {
 
                 if (spell)
                 {
+                    auto spellOrigin = spell->GetDescriptionOwnerFile();
+
+                    std::string modName = spellOrigin ? spellOrigin->fileName : "";
+
+                    bool isVanillaSpell = utility::isVanilla(modName);
+
+                    if (!isVanillaSpell)
+                        continue;
+
                     std::string spellName = spell->fullName.c_str();
 
                     RE::BSString desc;

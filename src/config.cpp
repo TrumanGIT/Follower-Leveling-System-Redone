@@ -17,6 +17,8 @@ namespace settings {
         nlohmann::json j;
         file >> j;
 
+        LoadAllowedModOrigins(j);
+
         for (auto& [skillName, skillData] : j.items())
         {
             int index = progressionTree::GetSkillIndex(skillName);
@@ -55,6 +57,8 @@ namespace settings {
                   if (level == 100) tree.spell100 = utility::LookupSpell(spellName);
                 }
             }
+
+         
 
             logger::info("Loaded skill tree: {}", skillName);
             tree.print();

@@ -112,7 +112,7 @@ struct FollowerData {
         auto addSpell = [&](RE::SpellItem* spell)
             {
                 if (spell)
-                    actor->AddSpell(spell);
+                    utility::AddBaseSpell(actor, spell);
             };
 
         if (value >= 20)  addPerk(tree->perk20);
@@ -147,8 +147,41 @@ struct FollowerData {
         ApplyProgression(actor, RE::ActorValue::kAlteration);
     }
 
-    static RE::BSFixedString ActorValueToString(RE::ActorValue av) {
-        switch (av) {
+    static void increaseActorHealthStaminaMGK(RE::Actor* actor, float delta)
+    {
+        if (!actor)
+            return;
+
+        static constexpr std::array<RE::ActorValue, 3> kCoreAVs = {
+            RE::ActorValue::kHealth,
+            RE::ActorValue::kMagicka,
+            RE::ActorValue::kStamina
+        };
+
+        for (auto av : kCoreAVs)
+        {
+            RE::BSFixedString avName = Follower::FollowerData::ActorValueToString(av);
+            if (avName.empty())
+                continue;
+
+            auto avOwner = actor->AsActorValueOwner(); 
+
+            if (!avOwner) {
+                logger::error("couldent get actor as av owener cant increase health magicka stamina ect"); 
+                continue; 
+            }
+
+            float current = avOwner->GetActorValue(av);
+            float newValue = current + delta;
+
+            utility::PapyrusSetActorValue(actor, avName, newValue);
+        }
+    }
+
+    static RE::BSFixedString ActorValueToString(RE::ActorValue av)
+    {
+        switch (av)
+        {
         case RE::ActorValue::kOneHanded:   return "OneHanded";
         case RE::ActorValue::kTwoHanded:   return "TwoHanded";
         case RE::ActorValue::kBlock:       return "Block";
@@ -157,11 +190,16 @@ struct FollowerData {
         case RE::ActorValue::kLightArmor:  return "LightArmor";
         case RE::ActorValue::kSneak:       return "Sneak";
         case RE::ActorValue::kDestruction: return "Destruction";
-        case RE::ActorValue::kRestoration: return "Restoration";
-        case RE::ActorValue::kConjuration: return "Conjuration";
-        case RE::ActorValue::kIllusion:    return "Illusion";
-        case RE::ActorValue::kAlteration:  return "Alteration";
-        default: return "";
+        case RE::ActorValue::kRestoration:  return "Restoration";
+        case RE::ActorValue::kConjuration:  return "Conjuration";
+        case RE::ActorValue::kIllusion:     return "Illusion";
+        case RE::ActorValue::kAlteration:   return "Alteration";
+        case RE::ActorValue::kHealth:      return "Health";
+        case RE::ActorValue::kMagicka:     return "Magicka";
+        case RE::ActorValue::kStamina:     return "Stamina";
+
+        default:
+            return "";
         }
     }
 

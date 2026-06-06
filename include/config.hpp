@@ -5,6 +5,7 @@
 #include "nlohmann/json.hpp"
 #include <string>
 #include <ClibUtil/EditorID.hpp>
+#include "globals.hpp"
 
 
 namespace fs = std::filesystem;
@@ -153,5 +154,23 @@ inline std::vector<std::string> GetConfigPaths() {
 
 void parseTemplate();
 
+inline void LoadAllowedModOrigins(nlohmann::json j)
+{
+
+    if (!j.contains("allowed_mod_origins") || !j["allowed_mod_origins"].is_array())
+    {
+        logger::warn("Missing allowed_mod_origins array in config");
+        return;
+    }
+
+    for (const auto& entry : j["allowed_mod_origins"])
+    {
+        if (entry.is_string())
+        {
+            globals::allowedOriginFiles.emplace(entry.get<std::string>());
+            logger::info("{} added to allowed perk / spell mod origin file names", entry.get<std::string>()); 
+        }
+    }
+}
 
 }

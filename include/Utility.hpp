@@ -2,33 +2,16 @@
 
 #include "logger.hpp"
 #include "serialization.hpp"
+#include "globals.hpp"
 
 namespace utility {
 
-	inline bool AddBasePerk(RE::Actor* a_actor, RE::BGSPerk* a_perk)
+	inline bool AddBaseSpell( RE::Actor* a_actor, RE::SpellItem* a_spell)
 	{
 		if (!a_actor) {
-		//	a_vm->TraceStack("Actor is None", a_stackID);
-			return false;
-		}
-
-		if (!a_perk) {
-		//	a_vm->TraceStack("Perk is None", a_stackID);
-			return false;
-		}
-
-	
-	
-	}
-
-	/*bool AddBaseSpell(STATIC_ARGS, RE::Actor* a_actor, RE::SpellItem* a_spell)
-	{
-		if (!a_actor) {
-			a_vm->TraceStack("Actor is None", a_stackID);
 			return false;
 		}
 		if (!a_spell) {
-			a_vm->TraceStack("Spell is None", a_stackID);
 			return false;
 		}
 
@@ -36,7 +19,7 @@ namespace utility {
 		const auto actorEffects = actorbase ? actorbase->GetSpellList() : nullptr;
 
 		if (actorEffects && actorEffects->AddSpell(a_spell)) {
-			if (const auto combatController = a_actor->combatController; combatController && combatController->inventory) {
+			if (const auto combatController = a_actor->GetActorRuntimeData().combatController; combatController && combatController->inventory) {
 				combatController->inventory->dirty = true;
 			}
 			if (actorbase->IsPlayer() || a_spell->GetSpellType() == RE::MagicSystem::SpellType::kLeveledSpell) {
@@ -46,9 +29,8 @@ namespace utility {
 		}
 
 		return false;
-	}*/
+	}
 
-	
 	inline RE::SpellItem* LookupSpell(const std::string& edid)
 	{
 		auto* form = RE::TESForm::LookupByEditorID(edid);
@@ -131,5 +113,17 @@ namespace utility {
 			logger::info("Follower faction loaded");
 		}
 	}
+
+	inline auto isVanilla(const std::string& modName)
+    {
+		for (const auto& master : globals::allowedOriginFiles)
+			{
+				if (master == modName)
+					return true;
+		}
+			return false;
+	};
+
+
 
 }
