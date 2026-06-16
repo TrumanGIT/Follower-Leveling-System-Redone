@@ -51,15 +51,13 @@ namespace EventSinks
 
 							data = &Follower::FollowerData::followersData.back();
 
-
-
 							logger::info("Created new follower data for {}", edid);
 						}
 
 						data->level++;
-						data->skillPoints += 1;
+						data->skillPoints += 5;
 
-						Follower::saveConfiguration(*data, data->configPath);
+						Follower::saveConfiguration(*data, data->configPath, false);
 					
 					}
 				

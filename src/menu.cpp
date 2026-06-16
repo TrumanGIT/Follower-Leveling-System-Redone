@@ -7,8 +7,6 @@ namespace logger = SKSE::log;
 
 namespace UI {
 
-   
-
     static int tempSkillPoints = 0;
 
     void Register() {
@@ -81,7 +79,6 @@ namespace UI {
             return;
 
 
-
         if (!initialized) {
             getPerksForNPC(actor, perks);
             getSpellsForNPC(actor, spells);
@@ -89,11 +86,21 @@ namespace UI {
             if (tempSkillPoints > 5)
                 tempSkillPoints = 5;
             initialized = true;
-        }
 
-        auto player = RE::PlayerCharacter::GetSingleton();
-        if (player && fData->level < player->GetLevel()) {
-            fData->level = player->GetLevel();
+            int actorLvl = fData->level;  
+
+            int actorPotentialLvl = actorLvl + fData->skillPoints * 5; 
+
+            auto player = RE::PlayerCharacter::GetSingleton(); 
+
+            auto playerLvl = player->GetLevel(); 
+
+            int halfPlayerLvl = playerLvl / 2;
+
+            if (halfPlayerLvl > actorPotentialLvl ) {
+                applyLevelBoost(actorPotentialLvl, halfPlayerLvl, fData); 
+            }
+
         }
 
         ImGuiMCP::SameLine();
@@ -113,19 +120,66 @@ namespace UI {
 
         if (ImGuiMCP::BeginPopup("ColorPicker"))
         {
-            ImGuiMCP::ColorPicker4(
+            if (ImGuiMCP::ColorPicker4(
                 "##Picker",
                 (float*)&fData->color,
-                ImGuiMCP::ImGuiColorEditFlags_NoAlpha);
+                ImGuiMCP::ImGuiColorEditFlags_NoAlpha)) {
+                Follower::saveConfiguration(*fData, fData->configPath, true);
+            }
 
             ImGuiMCP::EndPopup();
         }
+
+        ImGuiMCP::SameLine();
+
+        if (ImGuiMCP::Button("Import")) {
+            auto selected = RE::Console::GetSelectedRef().get();
+            RE::Actor* selectedActor = selected ? selected->As<RE::Actor>() : nullptr;
+
+            if (!selectedActor) {
+                logger::warn("Selected reference is not an actor");
+            }
+            else {
+                auto actorBase = selectedActor->GetActorBase();
+                if (!actorBase) {
+                    logger::warn("Selected actor missing base");
+                }
+                else {
+                    const auto edid = clib_util::editorID::get_editorID(actorBase);
+
+                    Follower::FollowerData* data = Follower::FollowerData::GetFollowerDataByEDID(edid);
+
+                    if (data) {
+                        logger::warn("Follower with EDID {} already exists, skipping import", edid);
+                    }
+                    else {
+                        const auto charID = RE::BGSSaveLoadManager::GetSingleton()->currentCharacterID;
+
+                        auto configPath = Follower::GetConfigDir(charID) + "\\" + edid + ".json";
+
+                        Follower::FollowerData::followersData.emplace_back(edid, configPath);
+
+                        data = &Follower::FollowerData::followersData.back();
+
+                        Follower::saveConfiguration(*data, data->configPath, false);
+
+                        logger::info("Created follower data for {}", edid);
+
+                        // refresh the menu's list so the new follower shows up immediately
+                        g_followers = GetAllFollowerActors();
+                    }
+                }
+            }
+        }
+
+        if (ImGuiMCP::IsItemHovered())
+            ImGuiMCP::SetTooltip("Spend Skill Points");
 
         ImGuiMCP::PushStyleColor(ImGuiMCP::ImGuiCol_Text, fData->color);
         FontAwesome::PushSolid();
        // auto iconUtf8 = FontAwesome::UnicodeToUtf8(0xf043);
 
-     
+
         ImGuiMCP::Text("%s (Level %d)", entry.edid.c_str(), fData->level);
         ImGuiMCP::PopStyleColor();
 
@@ -134,7 +188,7 @@ namespace UI {
             if (ImGuiMCP::Button("Level Up")) {
                 fData->skillPoints -= 5;
                 fData->level++; 
-                Follower::saveConfiguration(*fData, fData->configPath);
+                Follower::saveConfiguration(*fData, fData->configPath, false);
                 Follower::FollowerData::increaseActorHealthStaminaMGK(actor, 5); 
 
                 skillPointsSelected = false;
@@ -279,7 +333,7 @@ namespace UI {
         ImGuiMCP::TextColored(fData->color, "Spells");
 
         float childWidth = 500.0f;
-        float childHeight = 160.0f;
+        float childHeight = 260.0f;
 
         ImGuiMCP::PushStyleVar(ImGuiMCP::ImGuiStyleVar_ItemSpacing, ImGuiMCP::ImVec2(10.f, 2.f));
 
@@ -377,7 +431,7 @@ namespace UI {
             if (desc.c_str() && desc.c_str()[0] != '\0')
             {
                 perks[name] = std::string(desc.c_str());
-                logger::info("perk {} and its descrip {} ", name, desc);
+                logger::info("perk {} and its descrip {} ", name, desc.c_str());
             }
         }
     }
@@ -413,7 +467,7 @@ namespace UI {
             spell->GetDescription(desc, spell);
 
             spells[spellName] = std::string(desc.c_str());
-            logger::info("spell {} and its descrip {} ", spellName, desc);
+            logger::info("spell {} and its descrip {} ", spellName, desc.c_str());
         }
 
         if (actorBase->actorEffects)
@@ -443,7 +497,7 @@ namespace UI {
                     spell->GetDescription(desc, spell);
 
                     spells[spellName] = std::string(desc.c_str());
-                    logger::info("spell {} and its descrip {} ", spellName, desc);
+                    logger::info("spell {} and its descrip {} ", spellName, desc.c_str());
 
                 }
             }

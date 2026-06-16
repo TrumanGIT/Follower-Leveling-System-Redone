@@ -58,8 +58,6 @@ namespace settings {
                 }
             }
 
-         
-
             logger::info("Loaded skill tree: {}", skillName);
             tree.print();
         }

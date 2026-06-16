@@ -40,11 +40,11 @@ namespace Follower {
         logger::info("Loaded {} follower templates", FollowerData::followersData.size());
     }
 
-    bool saveConfiguration(const FollowerData& followerData, const std::string& configPath)
+    bool saveConfiguration(const FollowerData& followerData, const std::string& configPath, bool colorOnly)
     {
         try
         {
-            nlohmann::json j = FollowerData::to_json(followerData);
+            nlohmann::json j = FollowerData::to_json(followerData, colorOnly);
 
             std::filesystem::path path(configPath);
             std::filesystem::create_directories(path.parent_path());
@@ -56,7 +56,7 @@ namespace Follower {
                 return false;
             }
 
-            file << j.dump(4); // pretty print
+            file << j.dump(4); 
             file.close();
 
             logger::info("Saved follower config: {}", configPath);

@@ -56,20 +56,27 @@ struct FollowerData {
         return data;
     }
 
-    static nlohmann::json to_json(const FollowerData& data)
+    static nlohmann::json to_json(const FollowerData& data, bool colorOnly)
     {
-        return {
-            {"level", data.level},
-            {"skillPoints", data.skillPoints},
-            {"editorID", data.editorID},
-            {"configPath", data.configPath},
-            {"color", {
-                {"r", data.color.x},
-                {"g", data.color.y},
-                {"b", data.color.z}
-            }}
+        nlohmann::json j;
+
+        j["color"] = {
+            {"r", data.color.x},
+            {"g", data.color.y},
+            {"b", data.color.z}
         };
+
+        if (!colorOnly)
+        {
+            j["level"] = data.level;
+            j["skillPoints"] = data.skillPoints;
+            j["editorID"] = data.editorID;
+            j["configPath"] = data.configPath;
+        }
+
+        return j;
     }
+
     void print() {
         logger::info("follower Lvl: {} skill points: {}", level, skillPoints);
     }
@@ -254,7 +261,7 @@ inline std::vector<std::string> GetConfigPaths(uint32_t charID) {
     return paths;
 }
 
-bool saveConfiguration(const FollowerData& followerData, const std::string& configPath);
+bool saveConfiguration(const FollowerData& followerData, const std::string& configPath, bool colorOnly);
 
 void parseTemplates(uint32_t charID);
 

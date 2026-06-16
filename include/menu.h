@@ -27,8 +27,6 @@ namespace UI {
         std::string edid;
     };
 
-
-
     inline std::vector<FollowerUIEntry> GetAllFollowerActors()
     {
         std::vector<FollowerUIEntry> result;
@@ -74,7 +72,7 @@ namespace UI {
 
                 data = &Follower::FollowerData::followersData.back();
 
-                Follower::saveConfiguration(*data, data->configPath);
+                Follower::saveConfiguration(*data, data->configPath, false);
 
                 logger::info("Created follower data for {}", edid);
             }
@@ -84,6 +82,13 @@ namespace UI {
         }
 
         return result;
+    }
+
+    inline void applyLevelBoost(int actorPotentialLevel, int halfPlayerLvl, Follower::FollowerData* fData) {
+
+        for (int i = actorPotentialLevel; i < halfPlayerLvl; i++) {
+            fData->skillPoints += 5; 
+        }
     }
 
     void displayVital(RE::Actor* actor, RE::ActorValue actorValue, const std::string& icon, ImGuiMCP::ImVec4 color);

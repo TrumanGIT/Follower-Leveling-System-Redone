@@ -52,7 +52,7 @@ namespace Serialization
 
                 RE::FormID actorID = 0;
                 if (!intfc->ResolveFormID(rawActorID, actorID))
-                    continue;  // plugin unloaded, skip
+                    continue;  
 
                 std::size_t perkCount = 0;
                 if (!intfc->ReadRecordData(perkCount))
@@ -100,9 +100,6 @@ namespace Serialization
                 }
             }
         }
-
-
-        void AddPerkToActor(RE::Actor* actor, RE::BGSPerk* perk);
     };
 
     extern PerkData g_perkData;
