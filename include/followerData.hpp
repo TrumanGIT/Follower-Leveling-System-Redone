@@ -15,15 +15,17 @@ namespace Follower{
 
 struct FollowerData {
 
-    static std::vector<FollowerData> followersData; 
+    static std::vector<FollowerData> followersData;
 
     int level = 1;
 
     int skillPoints = 5;
 
-    std::string editorID = ""; 
+    std::string editorID = "";
 
-    ImGuiMCP::ImVec4 color = { 0.5f, 0.7f, 1.f, 1.f }; 
+    std::string className = "Default";   
+
+    ImGuiMCP::ImVec4 color = { 0.5f, 0.7f, 1.f, 1.f };
 
     std::string configPath{};
 
@@ -31,7 +33,8 @@ struct FollowerData {
 
     FollowerData(std::string a_editorID, std::string a_configPath)
         : editorID(std::move(a_editorID)),
-        configPath(std::move(a_configPath))
+        configPath(std::move(a_configPath)),
+        className("Default")
     {
     }
 
@@ -43,6 +46,7 @@ struct FollowerData {
         data.skillPoints = j.value("skillPoints", 0);
         data.editorID = j.value("editorID", "");
         data.configPath = j.value("configPath", "");
+        data.className = j.value("className", "Default");   // <-- add this
 
         if (j.contains("color")) {
             const auto& c = j["color"];
@@ -72,6 +76,7 @@ struct FollowerData {
             j["skillPoints"] = data.skillPoints;
             j["editorID"] = data.editorID;
             j["configPath"] = data.configPath;
+            j["className"] = data.className;   // <-- add this
         }
 
         return j;
@@ -92,35 +97,23 @@ struct FollowerData {
         return nullptr;
     }
 
-    static void ApplyProgression(RE::Actor* actor, RE::ActorValue av)
+    static void ApplyProgression(RE::Actor* actor, RE::ActorValue av, settings::ClassTemplate* tmpl)
     {
-        if (!actor) {
-            logger::error("couldent cast actor to av owener cant level up contact mod author");
-            return;
-        } 
+        if (!actor || !tmpl) return;
 
         RE::ActorValueOwner* avOwner = actor->AsActorValueOwner();
         if (!avOwner) {
-            logger::error("couldent cast actor to av owener cant level up contact mod author");
-            return; 
+            logger::error("couldent cast actor to av owner cant level up contact mod author");
+            return;
         }
 
-        auto tree = settings::progressionTree::GetTree(av);
+        auto tree = settings::progressionTree::GetTreeFrom(tmpl->trees, av);
         if (!tree) return;
 
         float value = avOwner->GetActorValue(av);
 
-        auto addPerk = [&](RE::BGSPerk* perk)
-            {
-                if (perk)
-                    Serialization::AddPerkToActor(actor, perk);
-            };
-
-        auto addSpell = [&](RE::SpellItem* spell)
-            {
-                if (spell)
-                    utility::AddBaseSpell(actor, spell);
-            };
+        auto addPerk = [&](RE::BGSPerk* perk) { if (perk) Serialization::AddPerkToActor(actor, perk); };
+        auto addSpell = [&](RE::SpellItem* spell) { if (spell) utility::AddBaseSpell(actor, spell); };
 
         if (value >= 20)  addPerk(tree->perk20);
         if (value >= 40)  addPerk(tree->perk40);
@@ -137,21 +130,35 @@ struct FollowerData {
 
     static void ApplyAllProgressions(RE::Actor* actor)
     {
-        if (!actor)
-            return;
+        if (!actor) return;
 
-        ApplyProgression(actor, RE::ActorValue::kOneHanded);
-        ApplyProgression(actor, RE::ActorValue::kTwoHanded);
-        ApplyProgression(actor, RE::ActorValue::kBlock);
-        ApplyProgression(actor, RE::ActorValue::kHeavyArmor);
-        ApplyProgression(actor, RE::ActorValue::kArchery);
-        ApplyProgression(actor, RE::ActorValue::kLightArmor);
-        ApplyProgression(actor, RE::ActorValue::kSneak);
-        ApplyProgression(actor, RE::ActorValue::kDestruction);
-        ApplyProgression(actor, RE::ActorValue::kRestoration);
-        ApplyProgression(actor, RE::ActorValue::kConjuration);
-        ApplyProgression(actor, RE::ActorValue::kIllusion);
-        ApplyProgression(actor, RE::ActorValue::kAlteration);
+        auto actorBase = actor->GetActorBase();
+        if (!actorBase) return;
+
+        const auto edid = clib_util::editorID::get_editorID(actorBase);
+        FollowerData* fData = GetFollowerDataByEDID(edid);
+        if (!fData) return;
+
+        if (fData->className.empty())
+            fData->className = "Default";
+
+        auto* tmpl = settings::ClassTemplate::GetByName(fData->className);
+        if (!tmpl)
+        {
+            logger::warn("Template '{}' not found for {}, falling back to Default", fData->className, edid);
+            tmpl = settings::ClassTemplate::GetDefault();
+        }
+        if (!tmpl) return; // no Default.json even exists — nothing we can do
+
+        static constexpr RE::ActorValue skills[] = {
+            RE::ActorValue::kOneHanded, RE::ActorValue::kTwoHanded, RE::ActorValue::kBlock,
+            RE::ActorValue::kHeavyArmor, RE::ActorValue::kArchery, RE::ActorValue::kLightArmor,
+            RE::ActorValue::kSneak, RE::ActorValue::kDestruction, RE::ActorValue::kRestoration,
+            RE::ActorValue::kConjuration, RE::ActorValue::kIllusion, RE::ActorValue::kAlteration
+        };
+
+        for (auto av : skills)
+            ApplyProgression(actor, av, tmpl);
     }
 
     static void increaseActorHealthStaminaMGK(RE::Actor* actor, float delta)

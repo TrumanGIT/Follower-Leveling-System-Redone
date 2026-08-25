@@ -10,6 +10,7 @@
 
 namespace fs = std::filesystem;
 
+
 namespace settings
 {
 
@@ -52,22 +53,22 @@ struct progressionTree {
         return -1;
     }
 
-        static progressionTree* GetTree(RE::ActorValue av)
+    static progressionTree* GetTreeFrom(std::array<progressionTree, 12>& trees, RE::ActorValue av)
     {
         switch (av)
         {
-        case RE::ActorValue::kOneHanded:   return &progressionTree::progressionTrees[0];
-        case RE::ActorValue::kTwoHanded:   return &progressionTree::progressionTrees[1];
-        case RE::ActorValue::kBlock:       return &progressionTree::progressionTrees[2];
-        case RE::ActorValue::kHeavyArmor:  return &progressionTree::progressionTrees[3];
-        case RE::ActorValue::kArchery:     return &progressionTree::progressionTrees[4];
-        case RE::ActorValue::kLightArmor:  return &progressionTree::progressionTrees[5];
-        case RE::ActorValue::kSneak:       return &progressionTree::progressionTrees[6];
-        case RE::ActorValue::kDestruction: return &progressionTree::progressionTrees[7];
-        case RE::ActorValue::kRestoration: return &progressionTree::progressionTrees[8];
-        case RE::ActorValue::kConjuration: return &progressionTree::progressionTrees[9];
-        case RE::ActorValue::kIllusion:     return &progressionTree::progressionTrees[10];
-        case RE::ActorValue::kAlteration:   return &progressionTree::progressionTrees[11];
+        case RE::ActorValue::kOneHanded:   return &trees[0];
+        case RE::ActorValue::kTwoHanded:   return &trees[1];
+        case RE::ActorValue::kBlock:       return &trees[2];
+        case RE::ActorValue::kHeavyArmor:  return &trees[3];
+        case RE::ActorValue::kArchery:     return &trees[4];
+        case RE::ActorValue::kLightArmor:  return &trees[5];
+        case RE::ActorValue::kSneak:       return &trees[6];
+        case RE::ActorValue::kDestruction: return &trees[7];
+        case RE::ActorValue::kRestoration: return &trees[8];
+        case RE::ActorValue::kConjuration: return &trees[9];
+        case RE::ActorValue::kIllusion:    return &trees[10];
+        case RE::ActorValue::kAlteration:  return &trees[11];
         default: return nullptr;
         }
     }
@@ -102,6 +103,29 @@ struct progressionTree {
 
 };
 
+struct ClassTemplate
+{
+    std::string className;
+    std::array<progressionTree, 12> trees;
+
+    static std::vector<ClassTemplate> allTemplates;
+
+    static ClassTemplate* GetByName(const std::string& name)
+    {
+        for (auto& t : allTemplates)
+            if (t.className == name) return &t;
+        return nullptr;
+    }
+
+    static ClassTemplate* GetDefault()
+    {
+        auto* d = GetByName("Default");
+        if (!d)
+            logger::critical("No Default.json template found — followers will have no progression!");
+        return d;
+    }
+};
+
 inline std::string ToUTF8(const fs::path& p) {
     auto u8 = p.u8string();
     return std::string(reinterpret_cast<const char*>(u8.c_str()));
@@ -109,7 +133,7 @@ inline std::string ToUTF8(const fs::path& p) {
 
 inline std::string GetConfigDir() {
     const auto root = std::filesystem::path(REL::Module::get().filename()).parent_path();
-    return (root / "Data" / "SKSE" / "Plugins" / "FollowerLevelingSystemRedone" / "PerksAndSpells.json").string();
+    return (root / "Data" / "SKSE" / "Plugins" / "FollowerLevelingSystemRedone").string();
 }
 
 inline std::vector<std::string> GetConfigPaths() {
@@ -152,25 +176,7 @@ inline std::vector<std::string> GetConfigPaths() {
 }
 
 
-void parseTemplate();
-
-inline void LoadAllowedModOrigins(nlohmann::json j)
-{
-
-    if (!j.contains("allowed_mod_origins") || !j["allowed_mod_origins"].is_array())
-    {
-        logger::warn("Missing allowed_mod_origins array in config");
-        return;
-    }
-
-    for (const auto& entry : j["allowed_mod_origins"])
-    {
-        if (entry.is_string())
-        {
-            globals::allowedOriginFiles.emplace(entry.get<std::string>());
-            logger::info("{} added to allowed perk / spell mod origin file names", entry.get<std::string>()); 
-        }
-    }
-}
+ClassTemplate ParseTemplateFile(const std::string& path);
+void parseAllTemplates();
 
 }

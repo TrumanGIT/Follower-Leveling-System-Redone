@@ -5,8 +5,9 @@
 #include "followerData.hpp"
 #include "config.hpp"
 #include "utility.hpp"
-#include "Serialization.hpp"
+#include "serialization.hpp"
 #include "menu.h"
+#include "ini.hpp"
 
 
 static void MessageHandler(SKSE::MessagingInterface::Message* msg) {
@@ -25,21 +26,23 @@ static void MessageHandler(SKSE::MessagingInterface::Message* msg) {
     }
     case SKSE::MessagingInterface::kPostLoadGame:
     {
-        // for loading the right data based on the characters current save
-        auto mgr = RE::BGSSaveLoadManager::GetSingleton();
-        auto id = mgr->currentCharacterID;
-
-        Follower::parseTemplates(id);
-        logger::info("postLoadGame called"); 
         break;
     }
     case SKSE::MessagingInterface::kNewGame:
     {
+        Serialization::g_charUUID = Serialization::GenerateUUID();
+
+        logger::info(
+            "New game: generated character UUID {:016X}",
+            *Serialization::g_charUUID
+        );
+
         break;
     }
     case SKSE::MessagingInterface::kDataLoaded:
     {
-        settings::parseTemplate();
+        IniConfig::LoadAllowedModOrigins(globals::allowedOriginFiles);
+        settings::parseAllTemplates();
         EventSinks::InstallEventSinks(); 
         utility::Initialize(); 
         break;
@@ -52,14 +55,14 @@ static void MessageHandler(SKSE::MessagingInterface::Message* msg) {
 SKSEPluginLoad(const SKSE::LoadInterface* skse) {
     SKSE::Init(skse);
     setupLog(spdlog::level::info);
-    logger::info("Relight Plugin is Loaded");
+    logger::info("Fun way to level followers Plugin is Loaded");
     SKSE::GetMessagingInterface()->RegisterListener(MessageHandler);
 
     auto* serialization = SKSE::GetSerializationInterface();
 
     UI::Register(); 
 
-    serialization->SetUniqueID('FLSR'); // MUST be unique for your mod
+    serialization->SetUniqueID('FLSR'); 
     serialization->SetSaveCallback(Serialization::SaveCallback);
     serialization->SetLoadCallback(Serialization::LoadCallback);
     serialization->SetRevertCallback(Serialization::RevertCallback);

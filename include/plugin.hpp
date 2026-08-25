@@ -6,10 +6,10 @@
 
 using namespace std::literals;
 
-SKSEPluginInfo(
+/*SKSEPluginInfo(
 	.Version = REL::Version{ 5, 2, 0, 0 },
 	.Name = "FLSR",
 	.Author = "Truman",
 	.StructCompatibility = SKSE::StructCompatibility::Independent,
 	.RuntimeCompatibility = SKSE::VersionIndependence::AddressLibrary
-);
+);*/

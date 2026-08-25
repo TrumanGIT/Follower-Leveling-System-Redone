@@ -93,6 +93,11 @@ namespace UI {
 
         static int selectedFollower = -1;
 
+        ImGuiMCP::ImVec2 avail;
+        ImGuiMCP::GetContentRegionAvail(&avail);
+
+        ImGuiMCP::SetNextItemWidth(avail.x * 0.5f);
+
         if (ImGuiMCP::BeginCombo("Followers", "Select Follower")) {
             for (int i = 0; i < (int)g_followers.size(); i++) {
                 const auto& entry = g_followers[i];
@@ -190,11 +195,49 @@ namespace UI {
 
         ImGuiMCP::PushStyleColor(ImGuiMCP::ImGuiCol_Text, fData->color);
         FontAwesome::PushSolid();
-       // auto iconUtf8 = FontAwesome::UnicodeToUtf8(0xf043);
 
 
         ImGuiMCP::Text("%s (Level %d)", entry.edid.c_str(), fData->level);
         ImGuiMCP::PopStyleColor();
+
+        ImGuiMCP::SameLine();
+
+        if (fData->className.empty())
+            fData->className = "Default";
+
+        ImGuiMCP::GetContentRegionAvail(&avail);
+
+        ImGuiMCP::SetNextItemWidth(avail.x * 0.5f);
+
+        if (ImGuiMCP::BeginCombo("Class", fData->className.c_str()))
+        {
+            for (auto& tmpl : settings::ClassTemplate::allTemplates)
+            {
+                bool isSelected = (fData->className == tmpl.className);
+
+                if (ImGuiMCP::Selectable(tmpl.className.c_str(), isSelected))
+                {
+                    if (fData->className != tmpl.className)
+                    {
+                        fData->className = tmpl.className;
+                        Follower::saveConfiguration(*fData, fData->configPath, false);
+                        Follower::FollowerData::ApplyAllProgressions(actor);
+                        initialized = false; // forces perks/spells list to refresh for the new class
+                    }
+                }
+
+                if (isSelected)
+                    ImGuiMCP::SetItemDefaultFocus();
+            }
+            ImGuiMCP::EndCombo();
+        }
+
+        if (ImGuiMCP::IsItemHovered())
+            ImGuiMCP::SetTooltip(
+                "Create custom classes by copying the Default.json file, renaming it "
+                "(e.g. Ice Mage), and editing its perks/spells.\n"
+                "skse\\plugins\\FollowerLevelingSystemRedone\\"
+            );
 
         if (tempSkillPoints == 0 && skillPointsSelected) {
             ImGuiMCP::SameLine();

@@ -3,6 +3,8 @@
 namespace Serialization
 {
 
+    inline std::optional<std::uint64_t> g_charUUID;
+
     class PerkData
     {
    
@@ -103,6 +105,16 @@ namespace Serialization
     };
 
     extern PerkData g_perkData;
+
+  
+        
+    inline std::uint64_t GenerateUUID()
+    {
+        std::random_device rd;
+        std::mt19937_64 gen(rd());
+        std::uniform_int_distribution<std::uint64_t> dist;
+        return dist(gen);
+    }
 
 
     void SaveCallback(SKSE::SerializationInterface*);
