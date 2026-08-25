@@ -29,7 +29,18 @@ namespace EventSinks
 					continue;
 				}
 
-					if (actor->IsInFaction(utility::currentFollowerFaction)) {
+				auto actorBase = actor->GetActorBase();
+				if (!actorBase)
+				{
+					logger::warn("Follower actor missing base");
+					continue;
+				}
+
+				const auto edid = clib_util::editorID::get_editorID(actorBase);
+
+					if (actor->IsInFaction(utility::currentFollowerFaction) || std::find(globals::importedFollowerEDIDs.begin(),
+						globals::importedFollowerEDIDs.end(),
+						edid) != globals::importedFollowerEDIDs.end()) {
 
 						auto actorBase = actor->GetActorBase(); 
 
@@ -58,6 +69,8 @@ namespace EventSinks
 						data->skillPoints += 5;
 
 						Follower::saveConfiguration(*data, data->configPath, false);
+
+						logger::info("added 5 skill points to follower {}", edid);
 					
 					}
 				
@@ -65,6 +78,8 @@ namespace EventSinks
 			}
 
 		logger::info("event sink called" );
+
+		globals::menuNeedsRefresh = true;
 
 		return RE::BSEventNotifyControl::kContinue;
 	}

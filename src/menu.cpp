@@ -36,6 +36,59 @@ namespace UI {
         if (ImGuiMCP::Button("Refresh"))
             g_followers = GetAllFollowerActors();
 
+        if (globals::menuNeedsRefresh) {
+            globals::menuNeedsRefresh = false;
+            initialized = false; 
+        }
+
+        ImGuiMCP::SameLine();
+
+        if (ImGuiMCP::Button("Import")) {
+            auto selected = RE::Console::GetSelectedRef().get();
+            RE::Actor* selectedActor = selected ? selected->As<RE::Actor>() : nullptr;
+
+            if (!selectedActor) {
+                logger::warn("Selected reference is not an actor");
+            }
+            else {
+                auto actorBase = selectedActor->GetActorBase();
+                if (!actorBase) {
+                    logger::warn("Selected actor missing base");
+                }
+                else {
+                    const auto edid = clib_util::editorID::get_editorID(actorBase);
+
+                    Follower::FollowerData* data = Follower::FollowerData::GetFollowerDataByEDID(edid);
+
+                    if (data) {
+                        logger::warn("Follower with EDID {} already exists, skipping import", edid);
+                    }
+                    else {
+                        const auto charID = RE::BGSSaveLoadManager::GetSingleton()->currentCharacterID;
+
+                        auto configPath = Follower::GetConfigDir(charID) + "\\" + edid + ".json";
+
+                        Follower::FollowerData::followersData.emplace_back(edid, configPath);
+
+                        data = &Follower::FollowerData::followersData.back();
+
+                        globals::importedFollowerEDIDs.push_back(edid);
+
+                        Follower::saveConfiguration(*data, data->configPath, false);
+
+                        logger::info("Created follower data for {}", edid);
+
+                        // refresh the menu's list so the new follower shows up immediately
+                        g_followers = GetAllFollowerActors();
+                    }
+                }
+            }
+        }
+
+        if (ImGuiMCP::IsItemHovered()) {
+            ImGuiMCP::SetTooltip("Import The NPC currently selected in console");
+        }
+
         ImGuiMCP::SameLine();
 
         static int selectedFollower = -1;
@@ -130,47 +183,7 @@ namespace UI {
             ImGuiMCP::EndPopup();
         }
 
-        ImGuiMCP::SameLine();
-
-        if (ImGuiMCP::Button("Import")) {
-            auto selected = RE::Console::GetSelectedRef().get();
-            RE::Actor* selectedActor = selected ? selected->As<RE::Actor>() : nullptr;
-
-            if (!selectedActor) {
-                logger::warn("Selected reference is not an actor");
-            }
-            else {
-                auto actorBase = selectedActor->GetActorBase();
-                if (!actorBase) {
-                    logger::warn("Selected actor missing base");
-                }
-                else {
-                    const auto edid = clib_util::editorID::get_editorID(actorBase);
-
-                    Follower::FollowerData* data = Follower::FollowerData::GetFollowerDataByEDID(edid);
-
-                    if (data) {
-                        logger::warn("Follower with EDID {} already exists, skipping import", edid);
-                    }
-                    else {
-                        const auto charID = RE::BGSSaveLoadManager::GetSingleton()->currentCharacterID;
-
-                        auto configPath = Follower::GetConfigDir(charID) + "\\" + edid + ".json";
-
-                        Follower::FollowerData::followersData.emplace_back(edid, configPath);
-
-                        data = &Follower::FollowerData::followersData.back();
-
-                        Follower::saveConfiguration(*data, data->configPath, false);
-
-                        logger::info("Created follower data for {}", edid);
-
-                        // refresh the menu's list so the new follower shows up immediately
-                        g_followers = GetAllFollowerActors();
-                    }
-                }
-            }
-        }
+     
 
         if (ImGuiMCP::IsItemHovered())
             ImGuiMCP::SetTooltip("Spend Skill Points");

@@ -7,6 +7,7 @@ namespace Follower {
     void parseTemplates(uint32_t charID)
     {
         FollowerData::followersData.clear();
+        globals::importedFollowerEDIDs.clear();
 
         auto paths = GetConfigPaths(charID);
 
@@ -27,9 +28,13 @@ namespace Follower {
                 FollowerData data = FollowerData::from_json(j);
                 data.configPath = pathStr;
 
+                std::string editorID = data.editorID;
+
                 FollowerData::followersData.push_back(std::move(data));
 
-                logger::info("Loaded follower template: {}", data.editorID);
+                globals::importedFollowerEDIDs.push_back(editorID);
+
+                logger::info("Loaded follower template: {}", editorID);
             }
             catch (const std::exception& e)
             {
@@ -38,6 +43,7 @@ namespace Follower {
         }
 
         logger::info("Loaded {} follower templates", FollowerData::followersData.size());
+
     }
 
     bool saveConfiguration(const FollowerData& followerData, const std::string& configPath, bool colorOnly)

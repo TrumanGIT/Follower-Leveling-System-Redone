@@ -46,11 +46,6 @@ namespace UI {
                 continue;
             }
 
-            if (!actor->IsInFaction(utility::currentFollowerFaction))
-            {
-                continue;
-            }
-
             auto actorBase = actor->GetActorBase();
             if (!actorBase)
             {
@@ -59,6 +54,13 @@ namespace UI {
             }
 
             const auto edid = clib_util::editorID::get_editorID(actorBase);
+
+            if (!actor->IsInFaction(utility::currentFollowerFaction) && std::find(globals::importedFollowerEDIDs.begin(),
+                globals::importedFollowerEDIDs.end(),
+                edid) == globals::importedFollowerEDIDs.end())
+            {
+                continue;
+            }
 
             // ensure follower data exists
             auto* data = Follower::FollowerData::GetFollowerDataByEDID(edid);

@@ -21,4 +21,8 @@ namespace globals {
 		"MysticismMagic.esp"
 	};
 
+	inline std::vector<std::string> importedFollowerEDIDs;
+
+	inline bool menuNeedsRefresh = false;
+
 }
