@@ -224,12 +224,16 @@ inline std::string ToUTF8(const fs::path& p) {
     return std::string(reinterpret_cast<const char*>(u8.c_str()));
 }
 
-inline std::string GetConfigDir(uint32_t charID) {
+inline std::string GetConfigDir(uint64_t charID) {
+    logger::info("parseTemplates received charID: {:016X}", charID);
+
     const auto root = std::filesystem::path(REL::Module::get().filename()).parent_path();
     return (root / "Data" / "SKSE" / "Plugins" / "Follower Leveling System Redone" / std::to_string(charID)).string();
 }
 
-inline std::vector<std::string> GetConfigPaths(uint32_t charID) {
+inline std::vector<std::string> GetConfigPaths(uint64_t charID) {
+    logger::info("parseTemplates received charID: {:016X}", charID);
+
     const fs::path dir = GetConfigDir(charID);
 
     std::vector<std::string> paths;
@@ -270,6 +274,6 @@ inline std::vector<std::string> GetConfigPaths(uint32_t charID) {
 
 bool saveConfiguration(const FollowerData& followerData, const std::string& configPath, bool colorOnly);
 
-void parseTemplates(uint32_t charID);
+void parseTemplates(uint64_t charID);
 
 }

@@ -4,8 +4,9 @@ namespace Follower {
 
     std::vector<FollowerData>  FollowerData::followersData;
 
-    void parseTemplates(uint32_t charID)
+    void parseTemplates(uint64_t charID)
     {
+        logger::info("parseTemplates received charID: {:016X}", charID);
         FollowerData::followersData.clear();
         globals::importedFollowerEDIDs.clear();
 

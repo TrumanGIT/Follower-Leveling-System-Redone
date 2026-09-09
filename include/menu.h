@@ -32,9 +32,8 @@ namespace UI {
         std::vector<FollowerUIEntry> result;
 
         auto processLists = RE::ProcessLists::GetSingleton();
-        if (!processLists) return result;
-
-        const auto charID = RE::BGSSaveLoadManager::GetSingleton()->currentCharacterID;
+        if (!processLists)
+            return result;
 
         for (auto& handle : processLists->highActorHandles)
         {
@@ -55,37 +54,63 @@ namespace UI {
 
             const auto edid = clib_util::editorID::get_editorID(actorBase);
 
-            if (!actor->IsInFaction(utility::currentFollowerFaction) && std::find(globals::importedFollowerEDIDs.begin(),
-                globals::importedFollowerEDIDs.end(),
-                edid) == globals::importedFollowerEDIDs.end())
+            if (!actor->IsInFaction(utility::currentFollowerFaction) &&
+                std::find(
+                    globals::importedFollowerEDIDs.begin(),
+                    globals::importedFollowerEDIDs.end(),
+                    edid
+                ) == globals::importedFollowerEDIDs.end())
             {
                 continue;
             }
 
-            // ensure follower data exists
+            // Ensure follower data exists
             auto* data = Follower::FollowerData::GetFollowerDataByEDID(edid);
 
             if (!data)
             {
+                if (!Serialization::g_charUUID)
+                {
+                    logger::error(
+                        "Cannot create follower config for {}: character UUID is not set",
+                        edid
+                    );
+                    continue;
+                }
+
+                const auto charID = *Serialization::g_charUUID;
+
                 auto configPath =
                     Follower::GetConfigDir(charID) + "\\" + edid + ".json";
 
-                Follower::FollowerData::followersData.emplace_back(edid, configPath);
+                Follower::FollowerData::followersData.emplace_back(
+                    edid,
+                    configPath
+                );
 
                 data = &Follower::FollowerData::followersData.back();
 
-                Follower::saveConfiguration(*data, data->configPath, false);
+                Follower::saveConfiguration(
+                    *data,
+                    data->configPath,
+                    false
+                );
 
-                logger::info("Created follower data for {}", edid);
+                logger::info(
+                    "Created follower data for {} using character UUID {:016X}",
+                    edid,
+                    charID
+                );
             }
 
-            // THIS is the important fix
-            result.push_back({ actor->GetHandle(), edid });
+            result.push_back({
+                actor->GetHandle(),
+                edid
+                });
         }
 
         return result;
     }
-
     inline void applyLevelBoost(int actorPotentialLevel, int halfPlayerLvl, Follower::FollowerData* fData) {
 
         for (int i = actorPotentialLevel; i < halfPlayerLvl; i++) {

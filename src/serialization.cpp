@@ -6,7 +6,7 @@ namespace Serialization
 {
     constexpr std::uint32_t kAddPerks = 'APRK';
 
-    constexpr std::uint32_t kCharUUID = 'CUID';
+    constexpr std::uint64_t kCharUUID = 'CUID';
 
 
     constexpr std::uint32_t kVersion = 1;
@@ -14,12 +14,17 @@ namespace Serialization
     PerkData g_perkData;
 
 
-
-
     void SaveCallback(SKSE::SerializationInterface* a_intfc)
     {
+        logger::info("=== SaveCallback called ===");
+
         // UUID
         if (g_charUUID) {
+            logger::info(
+                "Saving character UUID: {:016X}",
+                *g_charUUID
+            );
+
             if (!a_intfc->OpenRecord(kCharUUID, kVersion)) {
                 logger::error("Failed to open char UUID record for saving");
                 return;
@@ -64,14 +69,20 @@ namespace Serialization
             case kCharUUID:
             {
                 std::uint64_t id;
+
                 if (a_intfc->ReadRecordData(id)) {
                     g_charUUID = id;
                     foundUUID = true;
-                    logger::info("Loaded char UUID: {:016X}", id);
+
+                    logger::info(
+                        "Loaded char UUID: {:016X}",
+                        id
+                    );
                 }
                 else {
                     logger::error("Failed to read char UUID");
                 }
+
                 break;
             }
 
@@ -82,13 +93,11 @@ namespace Serialization
 
         if (!foundUUID) {
             logger::error("No character UUID found in save!");
-            logger::info("No UUID found in save, generated new one: {:016X}", *g_charUUID);
+            return;
         }
 
         g_perkData.ApplyAll();
 
-        // Now drive your per-character template loading from the UUID,
-        // not from currentCharacterID
         Follower::parseTemplates(*g_charUUID);
     }
 

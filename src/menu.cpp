@@ -137,69 +137,6 @@ namespace UI {
             return;
 
 
-        if (!initialized) {
-            getPerksForNPC(actor, perks);
-            getSpellsForNPC(actor, spells);
-            tempSkillPoints = fData->skillPoints;
-            if (tempSkillPoints > 5)
-                tempSkillPoints = 5;
-            initialized = true;
-
-            int actorLvl = fData->level;  
-
-            int actorPotentialLvl = actorLvl + fData->skillPoints * 5; 
-
-            auto player = RE::PlayerCharacter::GetSingleton(); 
-
-            auto playerLvl = player->GetLevel(); 
-
-            int halfPlayerLvl = playerLvl / 2;
-
-            if (halfPlayerLvl > actorPotentialLvl ) {
-                applyLevelBoost(actorPotentialLvl, halfPlayerLvl, fData); 
-            }
-
-        }
-
-        ImGuiMCP::SameLine();
-
-        ImGuiMCP::ImGuiColorEditFlags flags =
-            ImGuiMCP::ImGuiColorEditFlags_NoAlpha |
-            ImGuiMCP::ImGuiColorEditFlags_NoTooltip;
-
-        if (ImGuiMCP::ColorButton(
-            "##FollowerColorBtn",
-            fData->color,
-            flags,
-            ImGuiMCP::ImVec2(40.0f, 40.0f)))
-        {
-            ImGuiMCP::OpenPopup("ColorPicker");
-        }
-
-        if (ImGuiMCP::BeginPopup("ColorPicker"))
-        {
-            if (ImGuiMCP::ColorPicker4(
-                "##Picker",
-                (float*)&fData->color,
-                ImGuiMCP::ImGuiColorEditFlags_NoAlpha)) {
-                Follower::saveConfiguration(*fData, fData->configPath, true);
-            }
-
-            ImGuiMCP::EndPopup();
-        }
-
-     
-
-        if (ImGuiMCP::IsItemHovered())
-            ImGuiMCP::SetTooltip("Spend Skill Points");
-
-        ImGuiMCP::PushStyleColor(ImGuiMCP::ImGuiCol_Text, fData->color);
-        FontAwesome::PushSolid();
-
-
-        ImGuiMCP::Text("%s (Level %d)", entry.edid.c_str(), fData->level);
-        ImGuiMCP::PopStyleColor();
-
         ImGuiMCP::SameLine();
 
         if (fData->className.empty())
@@ -239,6 +176,70 @@ namespace UI {
                 "skse\\plugins\\FollowerLevelingSystemRedone\\"
             );
 
+
+        if (!initialized) {
+            getPerksForNPC(actor, perks);
+            getSpellsForNPC(actor, spells);
+            tempSkillPoints = fData->skillPoints;
+            if (tempSkillPoints > 5)
+                tempSkillPoints = 5;
+            initialized = true;
+
+            int actorLvl = fData->level;  
+
+            int actorPotentialLvl = actorLvl + fData->skillPoints * 5; 
+
+            auto player = RE::PlayerCharacter::GetSingleton(); 
+
+            auto playerLvl = player->GetLevel(); 
+
+            int halfPlayerLvl = playerLvl / 2;
+
+            if (halfPlayerLvl > actorPotentialLvl ) {
+                applyLevelBoost(actorPotentialLvl, halfPlayerLvl, fData); 
+            }
+
+        }
+
+        if (ImGuiMCP::IsItemHovered())
+            ImGuiMCP::SetTooltip("Spend Skill Points");
+
+        ImGuiMCP::PushStyleColor(ImGuiMCP::ImGuiCol_Text, fData->color);
+        FontAwesome::PushSolid();
+
+
+        ImGuiMCP::Text("%s (Level %d)", entry.edid.c_str(), fData->level);
+        ImGuiMCP::PopStyleColor();
+
+
+        ImGuiMCP::SameLine();
+
+        ImGuiMCP::ImGuiColorEditFlags flags =
+            ImGuiMCP::ImGuiColorEditFlags_NoAlpha |
+            ImGuiMCP::ImGuiColorEditFlags_NoTooltip;
+
+        if (ImGuiMCP::ColorButton(
+            "##FollowerColorBtn",
+            fData->color,
+            flags,
+            ImGuiMCP::ImVec2(40.0f, 40.0f)))
+        {
+            ImGuiMCP::OpenPopup("ColorPicker");
+        }
+
+        if (ImGuiMCP::BeginPopup("ColorPicker"))
+        {
+            if (ImGuiMCP::ColorPicker4(
+                "##Picker",
+                (float*)&fData->color,
+                ImGuiMCP::ImGuiColorEditFlags_NoAlpha)) {
+                Follower::saveConfiguration(*fData, fData->configPath, true);
+            }
+
+            ImGuiMCP::EndPopup();
+        }
+
+
         if (tempSkillPoints == 0 && skillPointsSelected) {
             ImGuiMCP::SameLine();
             if (ImGuiMCP::Button("Level Up")) {
@@ -255,7 +256,6 @@ namespace UI {
                 ImGuiMCP::SetTooltip("Spend Skill Points");
         }
 
-        ImGuiMCP::Separator();
         FontAwesome::PushSolid();
 
         displayVital(actor, RE::ActorValue::kHealth, healthIcon, { 1.0f, 0.0f, 0.0f, 1.0f });
@@ -264,7 +264,6 @@ namespace UI {
         ImGuiMCP::SameLine();
         displayVital(actor, RE::ActorValue::kStamina, staminaIcon, { 0.4f, 1.0f, 0.4f, 1.0f });
 
-        ImGuiMCP::Separator();
         ImGuiMCP::Spacing();
 
         ImGuiMCP::TextColored(fData->color, "Skills");
@@ -379,7 +378,6 @@ namespace UI {
 
         ImGuiMCP::Columns(1);
 
-        ImGuiMCP::Separator();
         ImGuiMCP::Spacing();
 
         ImGuiMCP::TextColored(fData->color, "Perks");
