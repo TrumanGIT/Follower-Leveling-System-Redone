@@ -64,7 +64,7 @@ namespace UI {
                         logger::warn("Follower with EDID {} already exists, skipping import", edid);
                     }
                     else {
-                        const auto charID = RE::BGSSaveLoadManager::GetSingleton()->currentCharacterID;
+                        const auto charID = *Serialization::g_charUUID;
 
                         auto configPath = Follower::GetConfigDir(charID) + "\\" + edid + ".json";
 
@@ -558,53 +558,3 @@ namespace UI {
         }
     }
 }
-
-
-
-// from my other mmod kept incase I want to make a ini file
-
-/*void saveSettingsToIni() {
-      logger::info("Saving ReLight.ini...");
-
-      const std::string path = "Data\\SKSE\\Plugins\\ReLight.ini";
-      std::ofstream outFile(path, std::ios::trunc);
-
-      if (!outFile.is_open()) {
-          logger::error("Failed to open {} for writing!", path);
-          return;
-      }
-
-      outFile << "; ReLight INI\n";
-      outFile << "; Logging Level (0: critical, 1: warnings/errors, 2: info)\n";
-      outFile << "loggingLevel=" << loggingLevel << "\n\n";
-
-      outFile << "; disable light references for carryable torches(default = true)\n";
-      outFile << "disableTorchLights=" << (disableTorchLights ? "true" : "false") << "\n\n";
-
-      outFile << "; remove fake glow orbs (default = true)\n";
-      outFile << "removeFakeGlowOrbs=" << (removeFakeGlowOrbs ? "true" : "false") << "\n\n";
-
-      outFile << "; add esps by name to undisable their lights (usually not needed)\n";
-      outFile << "whitelist=";
-      for (size_t i = 0; i < whitelist.size(); i++) {
-          outFile << whitelist[i];
-          if (i + 1 < whitelist.size()) outFile << ",";
-      }
-      outFile << "\n\n";
-
-      outFile << "; exclude specific nodes\n";
-      for (auto& node : exclusionList)
-          outFile << node << "\n";
-
-      outFile << "\n; exclude partial nodes\n";
-      for (auto& node : exclusionListPartialMatch)
-          outFile << node << "\n";
-
-      outFile << "\n; priority list (higher = first match. Usefull for candlechandelier ect to get correct lighting)\n";
-      for (auto& node : priorityList)
-          outFile << node << "\n";
-
-      outFile.close();
-      logger::info("ReLight.ini saved successfully!");
-
-  }*/

@@ -92,8 +92,8 @@ namespace Serialization
         }
 
         if (!foundUUID) {
-            logger::error("No character UUID found in save!");
-            return;
+            g_charUUID = GenerateUUID();
+            logger::info("No character UUID in save, generated {:016X}", *g_charUUID);
         }
 
         g_perkData.ApplyAll();

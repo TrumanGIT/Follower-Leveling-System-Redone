@@ -111,6 +111,7 @@ namespace UI {
 
         return result;
     }
+
     inline void applyLevelBoost(int actorPotentialLevel, int halfPlayerLvl, Follower::FollowerData* fData) {
 
         for (int i = actorPotentialLevel; i < halfPlayerLvl; i++) {

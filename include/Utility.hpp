@@ -23,7 +23,7 @@ namespace utility {
 				combatController->inventory->dirty = true;
 			}
 			if (actorbase->IsPlayer() || a_spell->GetSpellType() == RE::MagicSystem::SpellType::kLeveledSpell) {
-				RE::SpellsLearned::SendEvent(a_spell);
+				RE::SpellsLearned::SendEvent();
 			}
 			return true;
 		}

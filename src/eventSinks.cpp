@@ -42,19 +42,15 @@ namespace EventSinks
 						globals::importedFollowerEDIDs.end(),
 						edid) != globals::importedFollowerEDIDs.end()) {
 
-						auto actorBase = actor->GetActorBase(); 
-
-						if (!actorBase) {
-							logger::error("actor is in follower faction but no base actor found cant give skill points"); 
-							continue;
-						}
-
-						const auto edid = clib_util::editorID::get_editorID(actorBase);
-
 						auto* data = Follower::FollowerData::GetFollowerDataByEDID(edid);
 						if (!data)
 						{
-							const auto charID = RE::BGSSaveLoadManager::GetSingleton()->currentCharacterID;
+							if (!Serialization::g_charUUID) {
+								logger::error("Cannot import {}: character UUID is not set", edid);
+								continue;
+							}
+
+							const auto charID = *Serialization::g_charUUID;
 
 							auto configPath = Follower::GetConfigDir(charID) + "\\" + edid + ".json";
 
